@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE sailpoint PUBLIC "sailpoint.dtd" "sailpoint.dtd">
+<!--
+  Least-privilege capability for the MCP gateway.
+  The built-in SCIMExecutor capability also allows create/update/delete, so it is not used:
+  read-only is enforced by IIQ itself, not only by the gateway code.
+-->
+<sailpoint>
+  <Capability name="MCP Gateway Read Only" displayName="MCP Gateway Read Only">
+    <Description>Read-only SCIM access for the Zero-Trust MCP Gateway service account.</Description>
+    <RightRefs>
+      <Reference class="sailpoint.object.SPRight" name="ReadSCIMResourceType"/>
+      <Reference class="sailpoint.object.SPRight" name="ReadSCIMSchema"/>
+      <Reference class="sailpoint.object.SPRight" name="ReadSCIMUser"/>
+      <Reference class="sailpoint.object.SPRight" name="ReadSCIMEntitlement"/>
+      <Reference class="sailpoint.object.SPRight" name="ReadSCIMRole"/>
+      <Reference class="sailpoint.object.SPRight" name="ReadSCIMTaskResult"/>
+    </RightRefs>
+  </Capability>
+</sailpoint>

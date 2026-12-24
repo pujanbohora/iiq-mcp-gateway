@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE sailpoint PUBLIC "sailpoint.dtd" "sailpoint.dtd">
+<!-- Service account. __ENC_PW__ is replaced by scripts/setup-iiq.sh with a value encrypted by your own IIQ. -->
+<sailpoint>
+  <Identity name="svc_mcp_gateway" password="__ENC_PW__" protected="true">
+    <Attributes>
+      <Map>
+        <entry key="displayName" value="MCP Gateway Service"/>
+        <entry key="firstname" value="MCP Gateway"/>
+        <entry key="lastname" value="Service"/>
+      </Map>
+    </Attributes>
+    <Capabilities>
+      <Reference class="sailpoint.object.Capability" name="MCP Gateway Read Only"/>
+    </Capabilities>
+  </Identity>
+</sailpoint>

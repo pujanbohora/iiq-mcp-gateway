@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "iiq": { "type": "http", "url": "http://localhost:8090/mcp" }
+  }
+}
