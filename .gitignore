@@ -12,3 +12,6 @@ target/
 *.zip
 __pycache__/
 .venv/
+
+# Notes about your own lab
+private/
