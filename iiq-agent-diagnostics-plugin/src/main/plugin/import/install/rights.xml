@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE sailpoint PUBLIC "sailpoint.dtd" "sailpoint.dtd">
+<sailpoint>
+  <SPRight name="AgentDiagnosticsRead" displayName="Agent Diagnostics Read">
+    <Description>Read provisioning failures and task errors through the Agent Diagnostics plugin.</Description>
+  </SPRight>
+  <Capability name="MCP Diagnostics Read Only" displayName="MCP Diagnostics Read Only">
+    <Description>Read-only diagnostics access for the MCP Gateway diagnostics service account.</Description>
+    <RightRefs>
+      <Reference class="sailpoint.object.SPRight" name="AgentDiagnosticsRead"/>
+    </RightRefs>
+  </Capability>
+</sailpoint>

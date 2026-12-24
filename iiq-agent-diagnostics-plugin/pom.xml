@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.iiqgateway</groupId>
+  <artifactId>agent-diagnostics</artifactId>
+  <version>1.0.0</version>
+  <name>IIQ Agent Diagnostics Plugin</name>
+
+  <!--
+    Default build: IIQ 8.x, Java 8, javax.ws.rs. Tested on IIQ 8.0.
+    -Piiq9: IIQ 9.0, Java 17, jakarta.ws.rs. Same source, with the two package names rewritten at build time.
+    The iiq9 output has not been run on IIQ 9.0, because that needs SailPoint's 9.0 jars.
+  -->
+  <properties>
+    <iiq.version>8.0</iiq.version>
+    <iiq.minSystemVersion>8.0</iiq.minSystemVersion>
+    <java.range>[1.8,1.9)</java.range>
+    <maven.compiler.source>1.8</maven.compiler.source>
+    <maven.compiler.target>1.8</maven.compiler.target>
+    <main.source>src/main/java</main.source>
+    <test.source>src/test/java</test.source>
+    <zip.name>agent-diagnostics</zip.name>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.build.outputTimestamp>2026-12-24T00:00:00Z</project.build.outputTimestamp>
+  </properties>
+
+  <!-- All provided: IIQ already contains them, so none is packed into the plugin. -->
+  <dependencies>
+    <dependency>
+      <!-- SailPoint's own jar. Installed locally by scripts/build-plugin.sh and never committed. -->
+      <groupId>sailpoint</groupId><artifactId>identityiq</artifactId><version>${iiq.version}</version><scope>provided</scope>
+    </dependency>
+    <dependency>
+      <!-- Also SailPoint's: holds base types that identityiq.jar refers to. -->
+      <groupId>sailpoint</groupId><artifactId>connector-bundle-identityiq</artifactId><version>${iiq.version}</version><scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.aspectj</groupId><artifactId>aspectjrt</artifactId><version>1.8.9</version><scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>commons-logging</groupId><artifactId>commons-logging</artifactId><version>1.2</version><scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>junit</groupId><artifactId>junit</artifactId><version>4.13.2</version><scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <profiles>
+    <profile>
+      <id>iiq8</id>
+      <activation><activeByDefault>true</activeByDefault></activation>
+      <dependencies>
+        <dependency>
+          <groupId>javax.ws.rs</groupId><artifactId>javax.ws.rs-api</artifactId><version>2.0.1</version><scope>provided</scope>
+        </dependency>
+        <dependency>
+          <groupId>javax.servlet</groupId><artifactId>javax.servlet-api</artifactId><version>4.0.1</version><scope>provided</scope>
+        </dependency>
+      </dependencies>
+    </profile>
+    <profile>
+      <id>iiq9</id>
+      <properties>
+        <iiq.version>9.0</iiq.version>
+        <iiq.minSystemVersion>9.0</iiq.minSystemVersion>
+        <java.range>[17,)</java.range>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <maven.compiler.release>17</maven.compiler.release>
+        <main.source>${project.build.directory}/jakarta/main</main.source>
+        <test.source>${project.build.directory}/jakarta/test</test.source>
+        <zip.name>agent-diagnostics-iiq9</zip.name>
+      </properties>
+      <dependencies>
+        <dependency>
+          <groupId>jakarta.ws.rs</groupId><artifactId>jakarta.ws.rs-api</artifactId><version>3.1.0</version><scope>provided</scope>
+        </dependency>
+        <dependency>
+          <groupId>jakarta.servlet</groupId><artifactId>jakarta.servlet-api</artifactId><version>6.0.0</version><scope>provided</scope>
+        </dependency>
+      </dependencies>
+      <build><plugins><plugin>
+        <artifactId>maven-antrun-plugin</artifactId><version>3.1.0</version>
+        <executions><execution>
+          <id>javax-to-jakarta</id><phase>generate-sources</phase><goals><goal>run</goal></goals>
+          <configuration><target>
+            <copy todir="${project.build.directory}/jakarta/main"><fileset dir="src/main/java"/>
+              <filterchain><tokenfilter><replacestring from="javax.ws.rs" to="jakarta.ws.rs"/></tokenfilter></filterchain></copy>
+            <copy todir="${project.build.directory}/jakarta/test"><fileset dir="src/test/java"/>
+              <filterchain><tokenfilter><replacestring from="javax.ws.rs" to="jakarta.ws.rs"/></tokenfilter></filterchain></copy>
+          </target></configuration>
+        </execution></executions>
+      </plugin></plugins></build>
+    </profile>
+  </profiles>
+
+  <build>
+    <sourceDirectory>${main.source}</sourceDirectory>
+    <testSourceDirectory>${test.source}</testSourceDirectory>
+    <plugins>
+      <plugin>
+        <artifactId>maven-enforcer-plugin</artifactId><version>3.5.0</version>
+        <executions><execution><goals><goal>enforce</goal></goals><configuration><rules>
+          <requireJavaVersion><version>${java.range}</version><message>Use Java 8 for the default build and Java 17 or later for -Piiq9.</message></requireJavaVersion>
+        </rules></configuration></execution></executions>
+      </plugin>
+      <plugin><artifactId>maven-clean-plugin</artifactId><version>3.4.0</version></plugin>
+      <plugin><artifactId>maven-resources-plugin</artifactId><version>3.3.1</version></plugin>
+      <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin>
+      <plugin>
+        <artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version>
+        <configuration><trimStackTrace>true</trimStackTrace></configuration>
+      </plugin>
+      <plugin><artifactId>maven-jar-plugin</artifactId><version>3.4.2</version></plugin>
+      <plugin>
+        <artifactId>maven-assembly-plugin</artifactId><version>3.7.1</version>
+        <executions><execution>
+          <id>plugin-zip</id><phase>package</phase><goals><goal>single</goal></goals>
+          <configuration>
+            <finalName>${zip.name}</finalName><appendAssemblyId>false</appendAssemblyId>
+            <descriptors><descriptor>src/main/assembly/plugin.xml</descriptor></descriptors>
+          </configuration>
+        </execution></executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
