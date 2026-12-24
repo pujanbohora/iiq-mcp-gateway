@@ -62,6 +62,8 @@ Three scripts attack the running system and check that it holds. All pass agains
 | `npm run proofs 2` | An analyst looks up `spadmin` by name, in capitals and by internal id | `403` each time. An auditor gets `200` |
 | `npm run proofs 3` | Change one letter in a copy of the audit log | The checker names the changed line. The real entry shows the person (`sub`) and the agent (`act`) |
 
+![Terminal output of the three security proofs, all passing](docs/images/security-proofs.png)
+
 ## Quickstart
 
 You need Node 22 or later, Docker, `openssl`, and an IIQ test system on this machine with console access. The two diagnostics tools also need the [plugin](docs/SETUP_AND_DEPLOYMENT.md#5-diagnostics-plugin-optional).
@@ -103,6 +105,8 @@ You need Node 22 or later, Docker, `openssl`, and an IIQ test system on this mac
 7. Open Claude Code in this folder, approve the `iiq` server, then run `/mcp` and choose **Authenticate**. Log in as `alice-analyst`, with the password from `.env.keycloak`. Ask: *"Which IdentityIQ tasks failed recently?"*
 
 ## Documentation
+
+Start with the [documentation index](docs/README.md), or go straight to a guide:
 
 | Guide | Read it to |
 |---|---|
