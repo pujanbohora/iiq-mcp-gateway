@@ -26,6 +26,9 @@ export const USER_ATTRIBUTES = [
   `${SCIM.enterpriseExt}:manager`,
 ].join(',');
 
+/** Capabilities assigned to the identity. */
+export const TARGET_ATTRIBUTES = ['userName', sp('capabilities')].join(',');
+
 /** IIQ 8.0 rejects a filter on completionStatus, so status is matched in the gateway over this many results. */
 export const TASK_STATUS_WINDOW = 200;
 

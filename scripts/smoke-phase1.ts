@@ -1,18 +1,18 @@
 /**
- * Live check against your IIQ. Starts the gateway on a spare port, calls every tool, and confirms that IIQ itself refuses writes.
+ * Live check against your IIQ. Starts the tools on a spare port without login, calls the four SCIM tools, and confirms that IIQ itself refuses writes.
  * Prints counts and names only. Set SMOKE_IDENTITY to choose the identity (default: the service account).
  */
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { createApp } from '../src/app.js';
-import { loadConfig } from '../src/config.js';
+import { createUnguardedApp } from '../src/app.js';
+import { loadBrokerConfig } from '../src/config.js';
 import { createAuth } from '../src/iiq/iiq-auth.js';
 import { IiqClient } from '../src/iiq/iiq-client.js';
 import { SCIM } from '../src/iiq/version-profile.js';
 import { createLogger } from '../src/logger.js';
 
-const config = loadConfig(process.env);
+const config = loadBrokerConfig(process.env);
 const auth = createAuth(config);
 const who = process.env['SMOKE_IDENTITY'] || 'svc_mcp_gateway';
 let failures = 0;
@@ -29,8 +29,10 @@ const must = (condition: unknown, message: string) => {
   if (!condition) throw new Error(message);
 };
 
-const { app, close } = createApp({
+const unused = () => Promise.reject(new Error('checked by smoke:2'));
+const app = createUnguardedApp({
   iiq: new IiqClient(config.IIQ_BASE_URL, auth, config.IIQ_TIMEOUT_MS),
+  diagnostics: { findTransactions: unused, getTaskError: unused },
   log: createLogger('error'),
 });
 const http = await new Promise<Server>((r) => {
@@ -90,7 +92,6 @@ await check('IIQ refuses writes from the service account', async () => {
 });
 
 await client.close();
-await close();
 http.closeAllConnections();
 http.close();
 if (config.IIQ_AUTH_MODE === 'basic') console.log('NOTE  This run used Basic auth. Phase 1 is complete only when it passes with IIQ_AUTH_MODE=oauth.');

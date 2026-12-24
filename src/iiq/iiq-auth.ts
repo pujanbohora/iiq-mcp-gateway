@@ -1,4 +1,4 @@
-import type { Config } from '../config.js';
+import type { BrokerConfig } from '../config.js';
 import { IiqError } from './iiq-port.js';
 import { SCIM } from './version-profile.js';
 
@@ -76,7 +76,7 @@ export class BasicAuth implements IiqAuth {
   }
 }
 
-export function createAuth(c: Config): IiqAuth {
+export function createAuth(c: BrokerConfig): IiqAuth {
   return c.IIQ_AUTH_MODE === 'basic'
     ? new BasicAuth(c.IIQ_BASIC_USER!, c.IIQ_BASIC_PASSWORD!)
     : new OAuthClientCredentials(c.IIQ_BASE_URL, c.IIQ_OAUTH_CLIENT_ID!, c.IIQ_OAUTH_CLIENT_SECRET!, c.IIQ_TIMEOUT_MS);

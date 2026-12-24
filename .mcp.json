@@ -1,5 +1,12 @@
 {
   "mcpServers": {
-    "iiq": { "type": "http", "url": "http://localhost:8090/mcp" }
+    "iiq": {
+      "type": "http",
+      "url": "http://localhost:8090/mcp",
+      "oauth": {
+        "clientId": "claude-code",
+        "callbackPort": 8765
+      }
+    }
   }
 }

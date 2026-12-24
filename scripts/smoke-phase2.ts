@@ -1,19 +1,19 @@
 /**
  * Live check of the diagnostics plugin and its two MCP tools. Read-only.
- * Needs the plugin installed and IIQ_DIAG_USER / IIQ_DIAG_PASSWORD in .env.
+ * Needs the plugin installed and IIQ_DIAG_USER / IIQ_DIAG_PASSWORD in .env.broker.
  */
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { createApp } from '../src/app.js';
-import { loadConfig } from '../src/config.js';
+import { createUnguardedApp } from '../src/app.js';
+import { loadBrokerConfig } from '../src/config.js';
 import { DiagnosticsClient } from '../src/iiq/diagnostics-client.js';
 import { BasicAuth, createAuth } from '../src/iiq/iiq-auth.js';
 import { IiqClient } from '../src/iiq/iiq-client.js';
 import { PLUGIN_BASE_PATH, SCIM } from '../src/iiq/version-profile.js';
 import { createLogger } from '../src/logger.js';
 
-const config = loadConfig(process.env);
+const config = loadBrokerConfig(process.env);
 if (!config.IIQ_DIAG_USER) {
   console.error('IIQ_DIAG_USER is not set. Install the plugin, then run scripts/setup-iiq.sh --diagnostics.');
   process.exit(1);
@@ -41,7 +41,7 @@ const status = async (path: string, authorization?: string) => {
   return res.status;
 };
 
-const { app, close } = createApp({
+const app = createUnguardedApp({
   iiq: new IiqClient(config.IIQ_BASE_URL, createAuth(config), config.IIQ_TIMEOUT_MS),
   diagnostics: new DiagnosticsClient(config.IIQ_BASE_URL, diagAuth, config.IIQ_TIMEOUT_MS),
   log: createLogger('error'),
@@ -70,7 +70,7 @@ await check('the diagnostics account is accepted', async () => {
   return 'list 200, unknown task 404';
 });
 await check('the SCIM account cannot read diagnostics', async () => {
-  must(config.IIQ_BASIC_USER && config.IIQ_BASIC_PASSWORD, 'needs IIQ_BASIC_USER and IIQ_BASIC_PASSWORD in .env');
+  must(config.IIQ_BASIC_USER && config.IIQ_BASIC_PASSWORD, 'needs IIQ_BASIC_USER and IIQ_BASIC_PASSWORD in .env.broker');
   const header = await new BasicAuth(config.IIQ_BASIC_USER!, config.IIQ_BASIC_PASSWORD!).header();
   must((await status(`${SCIM.basePath}/Users?count=1`, header)) === 200, 'the SCIM login itself failed, so this would prove nothing');
   const got = [await status(endpoints[0]!, header), await status(endpoints[1]!, header)];
@@ -119,7 +119,6 @@ await check('inspect_task_error with an unknown id', async () => {
 });
 
 await client.close();
-await close();
 http.closeAllConnections();
 http.close();
 console.log(failures ? `${failures} check(s) failed` : 'All checks passed');
