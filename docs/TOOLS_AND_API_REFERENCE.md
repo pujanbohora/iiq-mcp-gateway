@@ -2,9 +2,30 @@
 
 All six tools are read-only. All sample data here is invented.
 
+- [Access](#access)
 - [Common behaviour](#common-behaviour)
 - Tools: [get_identity_cube](#get_identity_cube) · [search_entitlements](#search_entitlements) · [list_roles](#list_roles) · [get_task_results](#get_task_results) · [diagnose_provisioning_failures](#diagnose_provisioning_failures) · [inspect_task_error](#inspect_task_error)
 - [Plugin REST API](#plugin-rest-api)
+
+## Access
+
+Every call needs an access token for the gateway. The rules are in `policies/policies.json`:
+
+| Scope | Allows |
+|---|---|
+| `iiq:read` | `get_identity_cube`, `search_entitlements`, `list_roles`, `get_task_results` |
+| `iiq:diagnostics` | `diagnose_provisioning_failures`, `inspect_task_error` |
+| `iiq:privileged-audit` | Seeing privileged identities, together with one of the scopes above |
+
+| HTTP status | Meaning |
+|---|---|
+| `200` | The call was allowed. A tool error or invalid arguments also arrive as `200`, inside the MCP message |
+| `400` | Not a single JSON-RPC message |
+| `401` | No valid token. `WWW-Authenticate` says where to log in |
+| `403` | Denied by policy. `WWW-Authenticate` names the missing scope, if there is one |
+| `503` | A security step failed, so the call didn't run |
+
+`GET /.well-known/oauth-protected-resource/mcp` returns the login information without a token.
 
 ## Common behaviour
 
@@ -29,7 +50,7 @@ When there are more results, the answer includes `nextStartIndex`.
 
 | Code | Meaning |
 |---|---|
-| `UNREACHABLE` | IIQ, or its token endpoint, didn't answer correctly |
+| `UNREACHABLE` | The broker, IIQ or IIQ's token endpoint didn't answer correctly |
 | `TIMEOUT` | IIQ took longer than `IIQ_TIMEOUT_MS` |
 | `REFUSED` | Login failed, or the service account lacks a right |
 | `BAD_REQUEST` | IIQ rejected the search |

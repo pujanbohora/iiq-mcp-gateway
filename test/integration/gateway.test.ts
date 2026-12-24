@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { request } from 'node:http';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
-import { createApp } from '../../src/app.js';
+import { createUnguardedApp } from '../../src/app.js';
 import { OAuthClientCredentials } from '../../src/iiq/iiq-auth.js';
 import { IiqClient } from '../../src/iiq/iiq-client.js';
 import { createLogger } from '../../src/logger.js';
@@ -18,7 +18,8 @@ const logs: string[] = [];
 beforeAll(async () => {
   iiq = await startFakeIiq();
   const port0 = new IiqClient(iiq.url, new OAuthClientCredentials(iiq.url, 'id', 'super-secret', 2000), 2000);
-  const { app } = createApp({ iiq: port0, log: createLogger('debug', (l) => logs.push(l)) });
+  const refuse = () => Promise.reject(new Error('not used'));
+  const app = createUnguardedApp({ iiq: port0, diagnostics: { findTransactions: refuse, getTaskError: refuse }, log: createLogger('debug', (l) => logs.push(l)) });
   await new Promise<void>((r) => (http = app.listen(0, '127.0.0.1', () => r())));
   port = (http.address() as AddressInfo).port;
   client = new Client({ name: 'test', version: '0' });
@@ -41,9 +42,16 @@ const call = async (name: string, args: Record<string, unknown>) => {
   return { isError: r.isError === true, text: first.text, json: () => JSON.parse(first.text) };
 };
 
-test('offers only the four SCIM tools when diagnostics is not configured', async () => {
+test('offers exactly the six read-only tools', async () => {
   const { tools } = await client.listTools();
-  expect(tools.map((t) => t.name).sort()).toEqual(['get_identity_cube', 'get_task_results', 'list_roles', 'search_entitlements']);
+  expect(tools.map((t) => t.name).sort()).toEqual([
+    'diagnose_provisioning_failures',
+    'get_identity_cube',
+    'get_task_results',
+    'inspect_task_error',
+    'list_roles',
+    'search_entitlements',
+  ]);
   expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
 });
 test('returns a projected identity', async () => {

@@ -1,13 +1,15 @@
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import type { DiagnosticsPort } from '../../iiq/iiq-port.js';
-import { readOnly, run, type ToolContext } from './shared.js';
+import { readOnly, run, type RegisterTool } from './shared.js';
+
+export const inspectTaskErrorInput = z.object({
+  taskResultId: z.string().regex(/^[A-Za-z0-9]{1,64}$/, 'must be an IdentityIQ id').describe('Task result id'),
+});
 
 /**
  * `inspect_task_error`: why one task failed, from the plugin.
  * Returns `{ found, task }`; an unknown id is not an error. `stackTrace` is null when IIQ stored none.
  */
-export const registerInspectTaskError = (server: McpServer, diagnostics: DiagnosticsPort, ctx: ToolContext) =>
+export const registerInspectTaskError: RegisterTool = (server, ctx) =>
   void server.registerTool(
     'inspect_task_error',
     {
@@ -15,14 +17,12 @@ export const registerInspectTaskError = (server: McpServer, diagnostics: Diagnos
       description:
         'Explain why one IdentityIQ task failed: its errors, warnings, failed partitions, and stack trace if IdentityIQ stored one. ' +
         'Get the id from get_task_results.',
-      inputSchema: z.object({
-        taskResultId: z.string().regex(/^[A-Za-z0-9]{1,64}$/, 'must be an IdentityIQ id').describe('Task result id'),
-      }),
+      inputSchema: inspectTaskErrorInput,
       annotations: readOnly,
     },
     ({ taskResultId }) =>
       run(ctx, 'inspect_task_error', async () => {
-        const task = await diagnostics.getTaskError(taskResultId);
+        const task = await ctx.diagnostics.getTaskError(taskResultId);
         return task ? { found: true, task } : { found: false };
       }),
   );

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "default": "DENY",
+  "tools": {
+    "get_identity_cube": { "scope": "iiq:read" },
+    "search_entitlements": { "scope": "iiq:read" },
+    "list_roles": { "scope": "iiq:read" },
+    "get_task_results": { "scope": "iiq:read" },
+    "diagnose_provisioning_failures": { "scope": "iiq:diagnostics" },
+    "inspect_task_error": { "scope": "iiq:diagnostics" }
+  },
+  "targetRules": [
+    {
+      "id": "privileged-identity",
+      "tools": ["get_identity_cube", "diagnose_provisioning_failures"],
+      "whenAny": [
+        { "attribute": "userName", "in": ["spadmin"] },
+        {
+          "attribute": "capabilities",
+          "in": ["SystemAdministrator", "IdentityAdministrator", "PasswordAdministrator", "SCIMExecutor"]
+        }
+      ],
+      "requireScope": "iiq:privileged-audit",
+      "reason": "PRIVILEGED_TARGET"
+    }
+  ]
+}

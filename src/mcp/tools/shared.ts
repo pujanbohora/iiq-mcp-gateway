@@ -5,8 +5,11 @@ import { IiqError, type DiagnosticsPort, type IiqPort, type Page } from '../../i
 
 export interface ToolContext {
   iiq: IiqPort;
-  /** Absent when no diagnostics account is configured; its tools are then not offered. */
-  diagnostics?: DiagnosticsPort | undefined;
+  diagnostics: DiagnosticsPort;
+  /** Joins log lines, audit entries and broker calls that belong together. */
+  correlationId?: string | undefined;
+  /** Called once per tool call, before the answer is sent. */
+  onResult?: ((outcome: string, ms: number) => Promise<void>) | undefined;
   log: Logger;
 }
 export type RegisterTool = (server: McpServer, ctx: ToolContext) => void;
@@ -46,17 +49,20 @@ export async function run(ctx: ToolContext, tool: string, work: () => Promise<un
   const ms = () => Math.round(performance.now() - started);
   try {
     const result = await work();
-    ctx.log.info('tool finished', { tool, outcome: 'ok', ms: ms() });
+    ctx.log.info('tool finished', { tool, correlationId: ctx.correlationId, outcome: 'ok', ms: ms() });
+    await ctx.onResult?.('OK', ms());
     return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
   } catch (e) {
     const known = e instanceof IiqError;
     ctx.log.warn('tool finished', {
       tool,
+      correlationId: ctx.correlationId,
       outcome: 'error',
       ms: ms(),
       code: known ? e.code : 'INTERNAL',
       ...(known ? { status: e.status } : { detail: e instanceof Error ? e.message : String(e) }),
     });
+    await ctx.onResult?.(known ? e.code : 'INTERNAL', ms());
     const error = known ? { code: e.code, message: e.message } : { code: 'INTERNAL', message: 'The gateway hit an internal error.' };
     return { isError: true, content: [{ type: 'text' as const, text: JSON.stringify({ error }) }] };
   }

@@ -10,7 +10,7 @@
 
 This is a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server for IdentityIQ (IIQ). It gives clients such as Claude Code six read-only tools for identities, entitlements, roles, tasks and provisioning failures.
 
-> **Status:** Phases 1 and 2 of 3 are complete. **The gateway has no client login yet**, so it listens on your own machine only. Client login, policy and audit are Phase 3. Don't expose it to a network.
+> **Status:** all three phases are built and tested on one machine. It is a lab and portfolio project, not a hardened product. Read [Before production](docs/ARCHITECTURE.md#before-production) before you use it for real.
 
 ## Why this exists
 
@@ -20,40 +20,51 @@ The quick way to connect an AI assistant to IIQ is to give it an administrator a
 |---|---|
 | A misled or mistaken assistant can create, change or delete identities | IIQ itself refuses writes, because the service accounts hold only read rights |
 | Every stored field can reach the model, including passwords inside provisioning requests | Only named fields are returned. Provisioning changes show attribute names, never values |
-| IIQ's logs show one shared admin, not who asked | Phase 3 adds per-user login and a tamper-evident audit log |
+| IIQ's logs show one shared admin, not who asked | People log in as themselves. A tamper-evident log names the person and the agent for every tool call |
+| Anyone who can reach the assistant gets the admin's view | A policy checks each call. Looking up an administrator needs a special right |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    C["Claude Code or<br/>another MCP client"] -->|"MCP over HTTP"| T
-    subgraph GW["MCP Gateway :8090"]
-        P3["Phase 3, planned:<br/>login, policy, token exchange, audit"]
-        T["Six read-only tools"] --> S["SCIM client"]
-        T --> D["Diagnostics client"]
+    C["Claude Code or<br/>another MCP client"] -->|"1. log in (PKCE)"| K["Keycloak :8180"]
+    C -->|"2. MCP + user token"| G
+    subgraph GW["Gateway :8090, holds no IIQ credentials"]
+        G["Check token"] --> P["Check policy"] --> T["Six read-only tools"]
+        P --> A[("Hash-chained<br/>audit log")]
     end
-    S -->|"OAuth 2.0 client credentials"| SCIM["SCIM 2.0<br/>/scim/v2"]
-    D -->|"Basic auth, separate account"| PL["Agent Diagnostics plugin<br/>/plugin/rest/agent-diagnostics"]
+    P <-->|"3. exchange for a 60 s token<br/>naming user and agent"| K
+    T -->|"4. delegated token"| B["Broker :8091<br/>checks the token again,<br/>holds the IIQ credentials"]
     subgraph IIQ["SailPoint IdentityIQ :8080"]
-        SCIM
-        PL
+        SCIM["SCIM 2.0"]
+        PL["Agent Diagnostics plugin"]
     end
-    P3 -.-> T
-    style P3 stroke-dasharray: 5 5
+    B -->|"OAuth client credentials"| SCIM
+    B -->|"Basic, separate account"| PL
 ```
 
-| Tool | Answers | Source |
+| Tool | Answers | Source | Scope |
+|---|---|---|---|
+| `get_identity_cube` | Who is this person, and what can they access? | SCIM | `iiq:read` |
+| `search_entitlements` | Which entitlements exist? | SCIM | `iiq:read` |
+| `list_roles` | Which roles exist, and what do they include? | SCIM | `iiq:read` |
+| `get_task_results` | Did last night's aggregations work? | SCIM | `iiq:read` |
+| `diagnose_provisioning_failures` | What failed to provision, and why? | Plugin | `iiq:diagnostics` |
+| `inspect_task_error` | Why did this task fail? | Plugin | `iiq:diagnostics` |
+
+## Security proofs
+
+Three scripts attack the running system and check that it holds. All pass against Keycloak 26.8.4 and IIQ 8.0.
+
+| Command | Attack | Expected |
 |---|---|---|
-| `get_identity_cube` | Who is this person, and what can they access? | SCIM |
-| `search_entitlements` | Which entitlements exist? | SCIM |
-| `list_roles` | Which roles exist, and what do they include? | SCIM |
-| `get_task_results` | Did last night's aggregations work? | SCIM |
-| `diagnose_provisioning_failures` | What failed to provision, and why? | Plugin |
-| `inspect_task_error` | Why did this task fail? | Plugin |
+| `npm run proofs 1` | Reuse a valid token that was issued for another application (confused deputy) | `401`, logged as `TOKEN_WRONG_AUDIENCE` |
+| `npm run proofs 2` | An analyst looks up `spadmin` by name, in capitals and by internal id | `403` each time. An auditor gets `200` |
+| `npm run proofs 3` | Change one letter in a copy of the audit log | The checker names the changed line. The real entry shows the person (`sub`) and the agent (`act`) |
 
 ## Quickstart
 
-You need Node 22 or later, and an IIQ test system on this machine with console access. This sets up the four SCIM tools; the two diagnostics tools also need the [plugin](docs/SETUP_AND_DEPLOYMENT.md#5-diagnostics-plugin-optional).
+You need Node 22 or later, Docker, `openssl`, and an IIQ test system on this machine with console access. The two diagnostics tools also need the [plugin](docs/SETUP_AND_DEPLOYMENT.md#5-diagnostics-plugin-optional).
 
 1. Get the code:
 
@@ -63,22 +74,33 @@ You need Node 22 or later, and an IIQ test system on this machine with console a
    npm install
    ```
 
-2. Create the read-only service account. This changes IIQ, so [back it up first](docs/SETUP_AND_DEPLOYMENT.md#2-back-up-iiq). It also creates your `.env` file:
+2. Create the read-only service account. This changes IIQ, so [back it up first](docs/SETUP_AND_DEPLOYMENT.md#2-back-up-iiq). It also creates `.env.broker`:
 
    ```bash
    IIQ_HOME=/path/to/webapps/identityiq scripts/setup-iiq.sh
    ```
 
-3. In IIQ, open **Global Settings → API Authentication** and create an OAuth client with proxy user `svc_mcp_gateway`. Put its ID and secret in `.env` ([details](docs/SETUP_AND_DEPLOYMENT.md#4-oauth-client)).
-
-4. Test the connection, then start the gateway:
+3. In IIQ, open **Global Settings → API Authentication** and create an OAuth client with proxy user `svc_mcp_gateway`. Put its ID and secret in `.env.broker` ([details](docs/SETUP_AND_DEPLOYMENT.md#4-oauth-client)), then test it:
 
    ```bash
    npm run smoke:1
+   ```
+
+4. Start Keycloak with three test users. This also creates `.env`:
+
+   ```bash
+   npm run setup:keycloak
+   ```
+
+5. Start the broker and the gateway:
+
+   ```bash
    npm run dev
    ```
 
-5. Open Claude Code in this folder, approve the `iiq` server, and ask: *"Which IdentityIQ tasks failed recently?"*
+6. In a second terminal, run `npm run proofs`. Without the plugin, proof 3 fails, because it uses a diagnostics tool.
+
+7. Open Claude Code in this folder, approve the `iiq` server, then run `/mcp` and choose **Authenticate**. Log in as `alice-analyst`, with the password from `.env.keycloak`. Ask: *"Which IdentityIQ tasks failed recently?"*
 
 ## Documentation
 
@@ -94,7 +116,7 @@ You need Node 22 or later, and an IIQ test system on this machine with console a
 
 - [x] **Phase 1:** four SCIM tools, least-privilege service account
 - [x] **Phase 2:** diagnostics plugin and two tools, with a separate account
-- [ ] **Phase 3:** Keycloak login (OAuth 2.1), RFC 8693 token exchange, access policy, hash-chained audit log
+- [x] **Phase 3:** Keycloak login (OAuth 2.1), RFC 8693 token exchange, access policy, hash-chained audit log
 
 ## Compatibility
 

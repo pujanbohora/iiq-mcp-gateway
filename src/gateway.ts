@@ -1,38 +1,42 @@
 import { createApp } from './app.js';
-import { loadConfig, type Config } from './config.js';
-import { DiagnosticsClient } from './iiq/diagnostics-client.js';
-import { BasicAuth, createAuth } from './iiq/iiq-auth.js';
-import { IiqClient } from './iiq/iiq-client.js';
+import { loadGatewayConfig, loadOrExit } from './config.js';
 import { createLogger } from './logger.js';
+import { TOOL_INPUTS } from './mcp/server.js';
+import { AuditLog } from './security/audit-log.js';
+import { Guard } from './security/guard.js';
+import { PolicyEngine } from './security/policy-engine.js';
+import { TokenExchanger } from './security/token-exchange.js';
+import { keycloakKeys, TokenVerifier } from './security/tokens.js';
+import { listen } from './serve.js';
 
-let config: Config;
-try {
-  config = loadConfig(process.env);
-} catch (e) {
-  console.error((e as Error).message);
-  process.exit(1);
-}
+const c = loadOrExit(loadGatewayConfig);
+const log = createLogger(c.LOG_LEVEL);
 
-const log = createLogger(config.LOG_LEVEL);
-if (config.IIQ_AUTH_MODE === 'basic') log.warn('Using Basic auth to IdentityIQ. This is for local smoke tests only.');
-
-const iiq = new IiqClient(config.IIQ_BASE_URL, createAuth(config), config.IIQ_TIMEOUT_MS);
-const diagnostics = config.IIQ_DIAG_USER
-  ? new DiagnosticsClient(config.IIQ_BASE_URL, new BasicAuth(config.IIQ_DIAG_USER, config.IIQ_DIAG_PASSWORD!), config.IIQ_TIMEOUT_MS)
-  : undefined;
-const { app, close } = createApp({ iiq, diagnostics, log });
-
-const listener = app.listen(config.GATEWAY_PORT, config.GATEWAY_HOST, (error?: Error) => {
-  if (error) {
-    log.error('could not start', { detail: error.message });
-    process.exit(1);
-  }
-  log.info('gateway ready', { url: `http://${config.GATEWAY_HOST}:${config.GATEWAY_PORT}/mcp`, iiqAuth: config.IIQ_AUTH_MODE, diagnostics: diagnostics !== undefined });
-});
-
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => {
-    listener.close();
-    void close().finally(() => process.exit(0));
+async function start() {
+  const policy = PolicyEngine.fromFile(c.POLICY_FILE);
+  const missing = policy.toolNames.filter((t) => !TOOL_INPUTS.has(t));
+  if (missing.length) throw new Error(`The policy names unknown tools: ${missing.join(', ')}`);
+  const audit = await AuditLog.open(c.AUDIT_FILE);
+  const keys = keycloakKeys(c.OIDC_ISSUER);
+  const guard = new Guard({
+    resource: c.GATEWAY_RESOURCE,
+    issuer: c.OIDC_ISSUER,
+    clientId: c.GATEWAY_CLIENT_ID,
+    brokerUrl: c.BROKER_URL,
+    timeoutMs: c.UPSTREAM_TIMEOUT_MS,
+    verifier: new TokenVerifier(c.OIDC_ISSUER, c.GATEWAY_RESOURCE, keys),
+    exchanger: new TokenExchanger(
+      { issuer: c.OIDC_ISSUER, clientId: c.GATEWAY_CLIENT_ID, clientSecret: c.GATEWAY_CLIENT_SECRET, timeoutMs: c.UPSTREAM_TIMEOUT_MS },
+      new TokenVerifier(c.OIDC_ISSUER, c.BROKER_AUDIENCE, keys),
+    ),
+    policy,
+    audit,
+    log,
   });
+  listen(createApp(guard), c.GATEWAY_HOST, c.GATEWAY_PORT, log, 'gateway', () => audit.close());
 }
+
+start().catch((e: unknown) => {
+  log.error('gateway could not start', { detail: e instanceof Error ? e.message : String(e) });
+  process.exit(1);
+});

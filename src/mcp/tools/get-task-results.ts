@@ -2,6 +2,13 @@ import { z } from 'zod';
 import { TASK_STATUSES } from '../../iiq/iiq-port.js';
 import { pageBody, paging, readOnly, run, searchText, type RegisterTool } from './shared.js';
 
+export const getTaskResultsInput = z.object({
+  nameContains: searchText.optional().describe('Text in the task result name'),
+  status: z.enum(TASK_STATUSES).optional(),
+  since: z.iso.datetime({ offset: true }).optional().describe('Only tasks completed after this ISO 8601 time'),
+  ...paging,
+});
+
 /**
  * `get_task_results`: recent task results, newest first, from SCIM `GET /TaskResults`.
  * IIQ cannot filter by completion status, so that filter runs here over the newest results and says when it is partial.
@@ -14,12 +21,7 @@ export const registerGetTaskResults: RegisterTool = (server, ctx) =>
       description:
         'List recent IdentityIQ task results such as aggregations and refreshes, most recently completed first, with up to 5 messages each. ' +
         'A completionStatus of null means the task has not finished.',
-      inputSchema: z.object({
-        nameContains: searchText.optional().describe('Text in the task result name'),
-        status: z.enum(TASK_STATUSES).optional(),
-        since: z.iso.datetime({ offset: true }).optional().describe('Only tasks completed after this ISO 8601 time'),
-        ...paging,
-      }),
+      inputSchema: getTaskResultsInput,
       annotations: readOnly,
     },
     (q) =>

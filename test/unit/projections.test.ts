@@ -11,7 +11,7 @@ test('identity: keeps allowed fields and drops everything else', () => {
     manager: { displayName: 'Brian Chen' },
     entitlementsTotal: 1,
   });
-  expect(out.entitlements[0]).toEqual({ application: 'Ledger', account: 'jdoe-admin', attribute: 'group_name', value: 'ledger_admins' });
+  expect(out.entitlements[0]).toEqual({ application: 'Ledger', account: 'jdoe-privin', attribute: 'group_name', value: 'ledger_admins' });
   expect(JSON.stringify(out)).not.toMatch(/LEAK|\$ref|http:/);
 });
 test('identity: caps entitlements but reports the real total', () => {

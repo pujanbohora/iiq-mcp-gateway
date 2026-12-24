@@ -7,17 +7,42 @@ npm run preflight
 npm run smoke:1
 ```
 
-The gateway writes JSON log lines to its terminal. IIQ's own log is usually more detailed. With Docker, use `docker logs <iiq-container>`.
+The gateway and the broker write JSON log lines to their terminal. One request has the same `correlationId` in both, in the audit log and in the `x-correlation-id` response header. IIQ's own log is usually more detailed. With Docker, use `docker logs <iiq-container>`.
 
 ## The gateway won't start
 
 | Message | Fix |
 |---|---|
-| `Invalid configuration:` | The lines below it name each setting to correct in `.env` |
-| `could not start`, with `EADDRINUSE` | Another program uses the port. Stop it, or change `GATEWAY_PORT` here and in `.mcp.json` |
-| `node: .env: not found` | Run `scripts/setup-iiq.sh`, or copy `.env.example` to `.env` |
+| `Invalid configuration:` | The lines below it name each setting to correct in `.env` or `.env.broker` |
+| `belongs in .env.broker, not in the gateway` | Move the `IIQ_` lines out of `.env` |
+| `The audit log ... is damaged at line N` | The file was edited, or a write was cut off. Keep it as evidence, move it away, and start again |
+| `could not start`, with `EADDRINUSE` | Another program uses the port. Stop it, or change `GATEWAY_PORT` or `BROKER_PORT`. A new gateway port also changes `GATEWAY_RESOURCE`, `.mcp.json` and the realm's audience |
+| `node: .env: not found` | Run `npm run setup:keycloak` |
+| `node: .env.broker: not found` | Run `scripts/setup-iiq.sh` |
 
-## 401 and OAuth errors
+## Login and access errors from the gateway
+
+The audit log records the reason: `tail -3 var/audit.jsonl`.
+
+| Answer | `denial_reason` | Fix |
+|---|---|---|
+| `401` | no entry | No token was sent. In Claude Code, run `/mcp` and authenticate |
+| `401` | `TOKEN_EXPIRED` | Log in again |
+| `401` | `TOKEN_WRONG_AUDIENCE` | The token is for another application, or `GATEWAY_RESOURCE` doesn't match the realm |
+| `401` | `TOKEN_WRONG_ISSUER` | `OIDC_ISSUER` must match exactly, including `localhost` or `127.0.0.1` |
+| `401` | `TOKEN_BAD_SIGNATURE` | Keycloak was recreated and has new keys. Log in again |
+| `403` | `MISSING_SCOPE` | The user's role doesn't allow this tool |
+| `403` | `NO_DELEGATION` | The user didn't agree to let the gateway act for them. Log in again |
+| `403` | `PRIVILEGED_TARGET` | Working as intended. Only users with `iiq:privileged-audit` may see this identity |
+| `503` | `TOKEN_KEYS_UNAVAILABLE` | Keycloak isn't running. Run `npm run setup:keycloak` |
+| `503` | `EXCHANGE_FAILED` | Log in again. If that does not help, run `npm run setup:keycloak` to restore the permission |
+| `503` | `TARGET_LOOKUP_FAILED` | The broker or IIQ isn't running |
+
+**`invalid_scope` during login** means the client asked for a scope that its Keycloak client doesn't allow. Claude Code can add `offline_access`, which older copies of this realm refused. Rebuild Keycloak with `docker compose -f docker-compose.keycloak.yml down`, then `npm run setup:keycloak`.
+
+**`Keycloak refused the admin login`** means `.env.keycloak` no longer matches the container. Remove the container with `docker compose -f docker-compose.keycloak.yml down`, then run the setup again.
+
+## 401 and OAuth errors from IIQ
 
 **`IdentityIQ refused the OAuth client`** means IIQ answered the token request with an error, usually `invalid_client`. Check that:
 
@@ -41,14 +66,14 @@ The login worked, but the account lacks the `AgentDiagnosticsRead` right.
 2. In the iiq console, run `get Identity svc_mcp_diag` and look for the capability `MCP Diagnostics Read Only`.
 3. If that capability is missing, reinstall the plugin, which adds it.
 
-A `403` from the **gateway** is different: the request had a `Host` or `Origin` header that isn't local. Use `localhost` or `127.0.0.1` in the URL.
+A `403` from the **gateway** is different: see [the table above](#login-and-access-errors-from-the-gateway). If there is no audit entry, the request had a `Host` or `Origin` header that isn't local.
 
 ## Plugin problems
 
 | Symptom | Fix |
 |---|---|
 | `plugin is not installed or not enabled` | Check **gear menu → Plugins** |
-| The two diagnostics tools are missing | Set `IIQ_DIAG_USER` and restart the gateway |
+| `Diagnostics is not set up` | Set `IIQ_DIAG_USER` in `.env.broker` and restart the broker |
 | `Install the Agent Diagnostics plugin first` | Install the zip before `setup-iiq.sh --diagnostics` |
 | `Use Java 8 for the default build` | Use `scripts/build-plugin.sh`, or set `JAVA_HOME` to Java 8 |
 | `Could not find artifact sailpoint:identityiq` | Run `scripts/build-plugin.sh` once, so the jars reach your local Maven repository |
@@ -71,14 +96,15 @@ These come from how the two packages work, not from a test on 9.0. If you see so
 ## Claude Code can't connect
 
 1. Check that the gateway is running: `curl http://localhost:8090/healthz` should return `{"status":"ok"}`.
-2. Run `claude mcp list` in the project folder. The `iiq` server should be connected.
+2. Run `claude mcp list` in the project folder. The `iiq` server should be connected, or say that it needs authentication.
 3. If it isn't listed, open Claude Code in the folder that contains `.mcp.json`, and approve the server.
-4. If the port differs, change the URL in `.mcp.json` to match `GATEWAY_PORT`.
+4. If the login page doesn't open or return, check that Keycloak runs on 8180 and that port 8765 is free.
 
-A browser or a plain `curl` to `/mcp` returns an error even when all is well. The endpoint expects MCP messages with the headers shown in [the setup guide](SETUP_AND_DEPLOYMENT.md#curl).
+A browser or a plain `curl` to `/mcp` returns an error even when all is well. The endpoint expects a token and MCP messages, as shown in [the setup guide](SETUP_AND_DEPLOYMENT.md#curl).
 
 ## Results look wrong
 
 - **An identity isn't found:** `userName` must match exactly, and in some systems it is the full name.
 - **No entitlements:** run an identity refresh in IIQ, then try again.
+- **`diagnose_provisioning_failures` leaves some out:** privileged identities are hidden from users without `iiq:privileged-audit`.
 - **Fewer results than expected:** check `total`, `nextStartIndex` and any `note` in the answer.

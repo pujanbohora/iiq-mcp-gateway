@@ -2,7 +2,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
-import { createApp } from '../../src/app.js';
+import { createUnguardedApp } from '../../src/app.js';
 import { DiagnosticsClient } from '../../src/iiq/diagnostics-client.js';
 import { BasicAuth } from '../../src/iiq/iiq-auth.js';
 import { IiqClient } from '../../src/iiq/iiq-client.js';
@@ -26,7 +26,7 @@ const failure = (id: string, error: string) => ({
 
 beforeAll(async () => {
   iiq = await startFakeIiq();
-  const { app } = createApp({
+  const app = createUnguardedApp({
     iiq: new IiqClient(iiq.url, new BasicAuth('scim', 'x'), 2000),
     diagnostics: new DiagnosticsClient(iiq.url, new BasicAuth('diag', 'y'), 2000),
     log: createLogger('error', () => {}),
@@ -49,11 +49,6 @@ const call = async (name: string, args: Record<string, unknown>) => {
   return { isError: r.isError === true, text };
 };
 
-test('adds the two diagnostics tools', async () => {
-  const { tools } = await client.listTools();
-  expect(tools).toHaveLength(6);
-  expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
-});
 test('groups failures by cause and uses the diagnostics account', async () => {
   iiq.respond = () => ({ status: 200, body: { total: 3, items: [failure('1', 'timeout'), failure('2', '400'), failure('3', '400')] } });
   const r = JSON.parse((await call('diagnose_provisioning_failures', {})).text);

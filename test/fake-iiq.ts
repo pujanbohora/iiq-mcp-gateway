@@ -15,7 +15,7 @@ export const rawUser = {
     riskScore: 250,
     capabilities: [],
     roles: [],
-    entitlements: [{ application: 'Ledger', accountName: 'jdoe-admin', display: 'ledger_admins', value: 'group_name', $ref: 'http://localhost/x' }],
+    entitlements: [{ application: 'Ledger', accountName: 'jdoe-privin', display: 'ledger_admins', value: 'group_name', $ref: 'http://localhost/x' }],
   },
   'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': { manager: { displayName: 'Brian Chen', value: 'm1', $ref: 'http://localhost/m1' } },
 };

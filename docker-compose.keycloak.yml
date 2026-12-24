@@ -1,0 +1,24 @@
+# Keycloak for the gateway. Its own project, so it never touches the IIQ stack.
+# Local development mode: plain HTTP on this machine only, and an in-container database.
+# Start with scripts/setup-keycloak.sh, which creates .env.keycloak and finishes the setup.
+name: iiq-mcp-keycloak
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    container_name: iiq_mcp_keycloak
+    command:
+      - start-dev
+      - --import-realm
+      # Preview features: they add the act claim to exchanged tokens. That is why the version is pinned.
+      - --features=token-exchange-delegation,parameterized-scopes
+    env_file: .env.keycloak
+    environment:
+      KC_HOSTNAME: http://localhost:8180
+      KC_HTTP_PORT: "8180"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8180:8180"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/agentic-iam-realm.json:ro
+    mem_limit: 1g

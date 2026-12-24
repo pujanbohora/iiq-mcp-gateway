@@ -1,0 +1,432 @@
+{
+  "realm": "agentic-iam",
+  "enabled": true,
+  "displayName": "Agentic IAM (local lab)",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "offlineSessionIdleTimeout": 1800,
+  "offlineSessionMaxLifespanEnabled": true,
+  "offlineSessionMaxLifespan": 28800,
+  "adminPermissionsEnabled": true,
+  "defaultSignatureAlgorithm": "RS256",
+  "roles": {
+    "realm": [
+      {
+        "name": "iiq-reader",
+        "description": "May obtain iiq:read"
+      },
+      {
+        "name": "iiq-diagnostician",
+        "description": "May obtain iiq:diagnostics"
+      },
+      {
+        "name": "iiq-privileged-auditor",
+        "description": "May obtain iiq:privileged-audit"
+      }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "Adds the sub claim",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "username",
+      "description": "Adds the user name, for the audit log",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "id.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "iiq:read",
+      "description": "Read identities, entitlements, roles and task results",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Read IdentityIQ data"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "iiq:diagnostics",
+      "description": "Read provisioning failures and task errors",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Read IdentityIQ failure details"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "iiq:privileged-audit",
+      "description": "Read privileged identities",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Look up IdentityIQ administrators"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "gateway-audience",
+      "description": "Makes a token valid for the MCP gateway",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "gateway",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://localhost:8090/mcp",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "broker-audience",
+      "description": "Makes a token valid for the IIQ broker",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "broker",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "iiq-broker",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "other-audience",
+      "description": "Makes a token valid for an unrelated API",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "other",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://localhost:9999/other-api",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "delegation:client",
+      "description": "Lets the named client act for the user",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "is.parameterized.scope": "true",
+        "parameterized.scope.type": "client-delegation",
+        "always.display.consent": "true",
+        "consent.screen.text": "Let the MCP gateway act for you in IdentityIQ"
+      },
+      "protocolMappers": [
+        {
+          "name": "may_act client_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-parameterized-scope-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "claim.name": "may_act.client_id",
+            "jsonType.label": "String",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "may_act sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-parameterized-scope-client-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "claim.name": "may_act.sub",
+            "jsonType.label": "String",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "delegation audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-parameterized-scope-audience-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "scopeMappings": [
+    {
+      "clientScope": "iiq:read",
+      "roles": [
+        "iiq-reader"
+      ]
+    },
+    {
+      "clientScope": "iiq:diagnostics",
+      "roles": [
+        "iiq-diagnostician"
+      ]
+    },
+    {
+      "clientScope": "iiq:privileged-audit",
+      "roles": [
+        "iiq-privileged-auditor"
+      ]
+    }
+  ],
+  "defaultDefaultClientScopes": [
+    "basic"
+  ],
+  "clients": [
+    {
+      "clientId": "claude-code",
+      "name": "Claude Code",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "consentRequired": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://localhost:8765/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "username",
+        "gateway-audience"
+      ],
+      "optionalClientScopes": [
+        "iiq:read",
+        "iiq:diagnostics",
+        "iiq:privileged-audit",
+        "delegation:client",
+        "offline_access"
+      ]
+    },
+    {
+      "clientId": "mcp-inspector",
+      "name": "MCP Inspector",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "consentRequired": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://localhost:6274/oauth/callback",
+        "http://localhost:6274/oauth/callback/debug"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "username",
+        "gateway-audience"
+      ],
+      "optionalClientScopes": [
+        "iiq:read",
+        "iiq:diagnostics",
+        "iiq:privileged-audit",
+        "delegation:client",
+        "offline_access"
+      ]
+    },
+    {
+      "clientId": "other-api",
+      "name": "Unrelated application",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "consentRequired": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://localhost:8765/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "username",
+        "other-audience"
+      ],
+      "optionalClientScopes": [
+        "iiq:read",
+        "iiq:diagnostics",
+        "iiq:privileged-audit",
+        "delegation:client",
+        "offline_access"
+      ]
+    },
+    {
+      "clientId": "iiq-mcp-gateway",
+      "name": "IIQ MCP Gateway",
+      "publicClient": false,
+      "secret": "${GATEWAY_CLIENT_SECRET}",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "access.token.lifespan": "60"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "username",
+        "broker-audience"
+      ],
+      "optionalClientScopes": [
+        "iiq:read",
+        "iiq:diagnostics",
+        "iiq:privileged-audit"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "a11ce000-0000-4000-8000-000000000001",
+      "username": "alice-analyst",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "alice-analyst@example.com",
+      "firstName": "Alice",
+      "lastName": "Analyst",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ALICE_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "iiq-reader",
+        "offline_access"
+      ]
+    },
+    {
+      "id": "b0b00000-0000-4000-8000-000000000001",
+      "username": "bob-engineer",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "bob-engineer@example.com",
+      "firstName": "Bob",
+      "lastName": "Engineer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${BOB_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "iiq-reader",
+        "iiq-diagnostician",
+        "offline_access"
+      ]
+    },
+    {
+      "id": "ca401000-0000-4000-8000-000000000001",
+      "username": "carol-auditor",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "carol-auditor@example.com",
+      "firstName": "Carol",
+      "lastName": "Auditor",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${CAROL_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "iiq-reader",
+        "iiq-diagnostician",
+        "iiq-privileged-auditor",
+        "offline_access"
+      ]
+    }
+  ]
+}

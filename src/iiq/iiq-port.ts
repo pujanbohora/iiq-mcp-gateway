@@ -1,4 +1,4 @@
-/** What the MCP tools need from IIQ. In Phase 3 a broker client replaces the direct client behind this interface. */
+/** What the MCP tools need from IIQ. The broker implements it against IIQ, and the gateway against the broker. */
 export interface Page<T> {
   /** Total matches in IIQ. */
   total: number;
@@ -71,8 +71,21 @@ export interface PageRequest {
   limit: number;
 }
 
+export type IdentityRef = { userName: string } | { id: string };
+
+/** Just enough about an identity to decide whether it is privileged. */
+export interface Target {
+  userName: string;
+  capabilities: string[];
+}
+
+export interface TargetPort {
+  /** Looks up each identity. The answer has the same order, with null where none exists. */
+  resolveTargets(refs: IdentityRef[]): Promise<(Target | null)[]>;
+}
+
 export interface IiqPort {
-  getIdentity(by: { userName: string } | { id: string }): Promise<IdentityCube | null>;
+  getIdentity(by: IdentityRef): Promise<IdentityCube | null>;
   searchEntitlements(
     q: PageRequest & {
       nameContains?: string | undefined;
@@ -146,10 +159,13 @@ export interface DiagnosticsPort {
   getTaskError(taskResultId: string): Promise<TaskError | null>;
 }
 
+export const IIQ_ERROR_CODES = ['UNREACHABLE', 'TIMEOUT', 'REFUSED', 'BAD_REQUEST', 'UNEXPECTED'] as const;
+export type IiqErrorCode = (typeof IIQ_ERROR_CODES)[number];
+
 /** Safe to show to a client: the message never contains credentials or raw IIQ output. */
 export class IiqError extends Error {
   constructor(
-    readonly code: 'UNREACHABLE' | 'TIMEOUT' | 'REFUSED' | 'BAD_REQUEST' | 'UNEXPECTED',
+    readonly code: IiqErrorCode,
     message: string,
     readonly status?: number,
   ) {
