@@ -9,6 +9,7 @@ export type TestUser = 'alice-analyst' | 'bob-engineer' | 'carol-auditor';
 
 /**
  * Logs a lab test user in through the real browser flow: PKCE, login page, consent page, code exchange.
+ * It asks for the same extra scopes as Claude Code, including offline_access.
  * It fills in the pages itself, so it works only with the generated test users in .env.keycloak.
  */
 export async function login(user: TestUser, scopes: string[], client = 'claude-code'): Promise<string> {
@@ -32,7 +33,7 @@ export async function login(user: TestUser, scopes: string[], client = 'claude-c
   };
 
   const query = new URLSearchParams({
-    client_id: client, response_type: 'code', redirect_uri: REDIRECT, scope: [...scopes, DELEGATION].join(' '), state,
+    client_id: client, response_type: 'code', redirect_uri: REDIRECT, scope: [...scopes, DELEGATION, 'offline_access'].join(' '), state,
     code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', resource: 'http://localhost:8090/mcp',
   });
   let page = await visit(`${ISSUER}/protocol/openid-connect/auth?${query}`);

@@ -8,6 +8,9 @@
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 28800,
+  "offlineSessionIdleTimeout": 1800,
+  "offlineSessionMaxLifespanEnabled": true,
+  "offlineSessionMaxLifespan": 28800,
   "adminPermissionsEnabled": true,
   "defaultSignatureAlgorithm": "RS256",
   "roles": {
@@ -269,7 +272,8 @@
         "iiq:read",
         "iiq:diagnostics",
         "iiq:privileged-audit",
-        "delegation:client"
+        "delegation:client",
+        "offline_access"
       ]
     },
     {
@@ -299,7 +303,8 @@
         "iiq:read",
         "iiq:diagnostics",
         "iiq:privileged-audit",
-        "delegation:client"
+        "delegation:client",
+        "offline_access"
       ]
     },
     {
@@ -328,7 +333,8 @@
         "iiq:read",
         "iiq:diagnostics",
         "iiq:privileged-audit",
-        "delegation:client"
+        "delegation:client",
+        "offline_access"
       ]
     },
     {
@@ -375,7 +381,8 @@
         }
       ],
       "realmRoles": [
-        "iiq-reader"
+        "iiq-reader",
+        "offline_access"
       ]
     },
     {
@@ -395,7 +402,8 @@
       ],
       "realmRoles": [
         "iiq-reader",
-        "iiq-diagnostician"
+        "iiq-diagnostician",
+        "offline_access"
       ]
     },
     {
@@ -416,7 +424,8 @@
       "realmRoles": [
         "iiq-reader",
         "iiq-diagnostician",
-        "iiq-privileged-auditor"
+        "iiq-privileged-auditor",
+        "offline_access"
       ]
     }
   ]

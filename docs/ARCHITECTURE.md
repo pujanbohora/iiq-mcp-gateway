@@ -43,6 +43,8 @@ The gateway is an OAuth 2.1 protected resource. Keycloak does the login.
 
 Keycloak sets the audience from the realm's client settings, not from the `resource` parameter that clients send. The check in the gateway is the same either way.
 
+Claude Code can also ask for `offline_access`, which lets it renew a login. The realm allows it, but with the same limits as a normal session: 30 minutes without use, 8 hours in total.
+
 ### Acting for a user
 
 The gateway never passes the user's token on. It swaps it at Keycloak (RFC 8693) for a new one that:

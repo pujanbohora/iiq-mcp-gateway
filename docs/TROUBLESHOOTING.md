@@ -38,6 +38,8 @@ The audit log records the reason: `tail -3 var/audit.jsonl`.
 | `503` | `EXCHANGE_FAILED` | Log in again. If that does not help, run `npm run setup:keycloak` to restore the permission |
 | `503` | `TARGET_LOOKUP_FAILED` | The broker or IIQ isn't running |
 
+**`invalid_scope` during login** means the client asked for a scope that its Keycloak client doesn't allow. Claude Code can add `offline_access`, which older copies of this realm refused. Rebuild Keycloak with `docker compose -f docker-compose.keycloak.yml down`, then `npm run setup:keycloak`.
+
 **`Keycloak refused the admin login`** means `.env.keycloak` no longer matches the container. Remove the container with `docker compose -f docker-compose.keycloak.yml down`, then run the setup again.
 
 ## 401 and OAuth errors from IIQ
